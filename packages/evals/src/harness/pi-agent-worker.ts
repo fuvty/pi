@@ -137,7 +137,7 @@ function parseTools(value: unknown): ToolSpec[] {
 		if (names.has(name)) throw new Error(`duplicate tool name: ${name}`);
 		names.add(name);
 		const description =
-			typeof rawTool.function.description === "string" ? rawTool.function.description : `Tau3 tool ${name}`;
+			typeof rawTool.function.description === "string" ? rawTool.function.description : `Tool ${name}`;
 		const parameters = rawTool.function.parameters;
 		if (!isObject(parameters)) throw new Error(`tools[${index}].function.parameters must be an object`);
 		return { name, description, parameters };
@@ -278,7 +278,7 @@ async function requestTool(name: string, toolCallId: string, argumentsValue: unk
 	return await new Promise<ToolResultReply>((resolveResult, rejectResult) => {
 		const timer = setTimeout(() => {
 			pendingToolResults.delete(requestId);
-			rejectResult(new Error(`timed out waiting for Tau3 tool result: ${name}`));
+			rejectResult(new Error(`timed out waiting for tool result: ${name}`));
 		}, toolTimeoutMs);
 		pendingToolResults.set(requestId, { resolve: resolveResult, reject: rejectResult, timer });
 	});

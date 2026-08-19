@@ -3,7 +3,7 @@ import {
 	adaptMiniSglRequestPayload,
 	applyMiniSglContextResult,
 	readMiniSglContextRequestPayload,
-} from "../../src/tau3/minisgl-provider.ts";
+} from "../../src/harness/minisgl-provider.ts";
 
 describe("adaptMiniSglRequestPayload", () => {
 	it("normalizes text-only content arrays without mutating the Pi payload", () => {

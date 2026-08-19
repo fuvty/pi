@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Added a final, fail-closed `transformProviderRequest` hook for context-delivery features that must preserve canonical agent history.
+
 ## [0.84.2] - 2026-08-14
 
 ### Fixed

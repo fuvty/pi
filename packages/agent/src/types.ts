@@ -22,6 +22,8 @@ import type { Static, TSchema } from "typebox";
  * Contract:
  * - Must not throw or return a rejected promise for request/model/runtime failures.
  * - Must return an AssistantMessageEventStream.
+ * - Must invoke `options.onPayload` exactly once after assembling the provider
+ *   payload and before sending it when that callback is present.
  * - Failures must be encoded in the returned stream via protocol events and a
  *   final AssistantMessage with stopReason "error" or "aborted" and errorMessage.
  */
@@ -30,6 +32,30 @@ export type StreamFn = (
 	context: Context,
 	options?: SimpleStreamOptions,
 ) => AssistantMessageEventStream | Promise<AssistantMessageEventStream>;
+
+/** Final provider request assembled for one model call. */
+export interface ProviderRequest {
+	/** Provider-specific request payload after ordinary `onPayload` hooks have run. */
+	readonly payload: unknown;
+	/** Model selected for this request. */
+	readonly model: Model<Api>;
+	/** LLM context used by the provider to assemble `payload`. Treat this snapshot as read-only. */
+	readonly context: Context;
+}
+
+/**
+ * Final, fail-closed provider request transform.
+ *
+ * This is the framework boundary for context-delivery features that need both
+ * the provider-specific payload and the provider-neutral LLM context. Return
+ * `undefined` to keep the payload unchanged. Throwing or rejecting fails the
+ * provider request; callers must not silently recover with an untransformed
+ * request.
+ */
+export type ProviderRequestTransform = (
+	request: ProviderRequest,
+	signal?: AbortSignal,
+) => unknown | undefined | Promise<unknown | undefined>;
 
 /**
  * Configuration for how tool calls from a single assistant message are executed.
@@ -198,6 +224,17 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	 * ```
 	 */
 	transformContext?: (messages: AgentMessage[], signal?: AbortSignal) => Promise<AgentMessage[]>;
+
+	/**
+	 * Optional final transform for the provider request payload.
+	 *
+	 * Unlike `transformContext`, this does not change the canonical agent
+	 * transcript. It runs after the provider builds its payload and after the
+	 * ordinary `onPayload` hook, so context-delivery metadata can be attached at
+	 * the wire boundary without coupling the agent loop to a provider or policy.
+	 * Errors are fail-closed.
+	 */
+	transformProviderRequest?: ProviderRequestTransform;
 
 	/**
 	 * Resolves an API key dynamically for each LLM call.

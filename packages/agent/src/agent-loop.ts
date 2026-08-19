@@ -304,10 +304,25 @@ async function streamAssistantResponse(
 	// Resolve API key (important for expiring tokens)
 	const resolvedApiKey =
 		(config.getApiKey ? await config.getApiKey(config.model.provider) : undefined) || config.apiKey;
+	const transformProviderRequest = config.transformProviderRequest;
+	const previousOnPayload = config.onPayload;
+	const onPayload: AgentLoopConfig["onPayload"] = transformProviderRequest
+		? async (payload, model) => {
+				let nextPayload = payload;
+				const hookPayload = await previousOnPayload?.(nextPayload, model);
+				if (hookPayload !== undefined) nextPayload = hookPayload;
+				const transformedPayload = await transformProviderRequest(
+					{ payload: nextPayload, model, context: llmContext },
+					signal,
+				);
+				return transformedPayload === undefined ? nextPayload : transformedPayload;
+			}
+		: previousOnPayload;
 
 	const response = await streamFunction(config.model, llmContext, {
 		...config,
 		apiKey: resolvedApiKey,
+		onPayload,
 		signal,
 	});
 

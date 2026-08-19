@@ -60,6 +60,71 @@ npm run check         # Lint, format, and type check
 ./pi-test.sh         # Run pi from sources (can be run from any directory)
 ```
 
+## Running Tau3 with rolling-summary KV-drop
+
+Pi keeps the canonical session history unchanged and exposes a final
+`transformProviderRequest` hook. The reference Tau3 adapter uses that hook to
+ask Contextualize for a rolling-summary decision, then sends the resulting
+messages and cumulative `drop_message` schedule to mini-sglang.
+
+This workflow spans three sibling repositories:
+
+```text
+workspace/
+  pi/             # this repository
+  Contextualize/  # policy, Tau3 evaluator, and launch scripts
+  mini-sglang/    # System branch with drop-message support
+```
+
+Use Python 3.12 and Node.js 22. Install the repositories into the same Python
+environment, then prepare the pinned Tau3 checkout:
+
+```bash
+cd workspace
+git clone https://github.com/minzh23/Contextualize.git
+git clone --branch System https://github.com/Rancy-Wang/mini-sglang.git
+
+python -m pip install -e './Contextualize[dev]'
+python -m pip install -e ./mini-sglang
+
+git clone https://github.com/sierra-research/tau2-bench.git Contextualize/local/tau3-bench
+git -C Contextualize/local/tau3-bench checkout fc0055dc4e0a316c3f83133267fbd6faaa770992
+python -m pip install -e './Contextualize/local/tau3-bench[knowledge]'
+
+cd pi
+npm install --ignore-scripts
+npm run check
+```
+
+Start the drop-aware GPT-OSS server from the Contextualize checkout. The model
+path is supplied by the operator; it is not embedded in the repository:
+
+```bash
+cd ../Contextualize
+export CUDA_VISIBLE_DEVICES=0,1
+export GPT_OSS_MODEL_PATH=../models/gpt-oss-120b
+export GPT_OSS_TP_SIZE=2
+export GPT_OSS_MAX_RUNNING_REQUESTS=4
+export MINISGLANG_REPO=../mini-sglang
+scripts/serving/run_gpt_oss_120b_minisgl.sh
+```
+
+In another terminal, run the four-worker KV-drop evaluation:
+
+```bash
+cd workspace/Contextualize
+export OPENROUTER_API_KEY=your-key
+export EVALUATOR_PYTHON=python
+export MINISGLANG_REPO=../mini-sglang
+scripts/evaluation/run.sh \
+  configs/evaluation/tau3/pi_gpt_oss_120b_airline_kv_full_max_steps_50.yaml
+```
+
+Use `pi_gpt_oss_120b_airline_full.yaml` for the full-context control. Completed
+case artifacts are resumable under `local/outputs/`. The recorded active/full
+token ratio measures the active attention read set; it is not evidence that KV
+pages were physically freed.
+
 ## Building standalone binaries from release source
 
 GitHub releases include a versioned source archive covered by the release's `SHA256SUMS` file. Extract it and run the same build script used for the official standalone binaries:

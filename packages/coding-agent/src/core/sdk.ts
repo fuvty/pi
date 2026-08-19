@@ -1,5 +1,11 @@
 import { join } from "node:path";
-import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@earendil-works/pi-agent-core";
+import {
+	Agent,
+	type AgentMessage,
+	type ProviderRequestTransform,
+	setDefaultStreamFn,
+	type ThinkingLevel,
+} from "@earendil-works/pi-agent-core";
 import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
@@ -84,6 +90,13 @@ export interface CreateAgentSessionOptions {
 	settingsManager?: SettingsManager;
 	/** Session start event metadata for extension runtime startup. */
 	sessionStartEvent?: SessionStartEvent;
+
+	/**
+	 * Final, fail-closed transform for provider requests made by this session.
+	 * It runs after extension `before_provider_request` hooks and does not modify
+	 * the canonical session transcript.
+	 */
+	transformProviderRequest?: ProviderRequestTransform;
 }
 
 /** Result from createAgentSession */
@@ -98,6 +111,7 @@ export interface CreateAgentSessionResult {
 
 // Re-exports
 
+export type { ProviderRequest, ProviderRequestTransform } from "@earendil-works/pi-agent-core";
 export * from "./agent-session-runtime.ts";
 export type {
 	ExtensionAPI,
@@ -338,6 +352,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			}
 			return runner.emitBeforeProviderRequest(payload);
 		},
+		transformProviderRequest: options.transformProviderRequest,
 		onResponse: async (response, _model) => {
 			const runner = extensionRunnerRef.current;
 			if (!runner?.hasHandlers("after_provider_response")) {
